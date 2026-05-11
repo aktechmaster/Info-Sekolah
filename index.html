@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Input Info Sekolah - Humas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-lg p-6">
+        
+        <div class="text-center mb-6">
+            <div class="w-14 h-14 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-3 shadow-sm">
+                <i class="fa-solid fa-bullhorn"></i>
+            </div>
+            <h1 class="text-xl font-bold text-slate-800">Kirim Info Sekolah</h1>
+            <p class="text-sm text-slate-500 mt-1">Ketik pengumuman baru untuk Web App</p>
+        </div>
+
+        <form id="form-info" class="space-y-4">
+            <div>
+                <label for="judul" class="block text-sm font-semibold text-slate-700 mb-1">Judul Pengumuman</label>
+                <input type="text" id="judul" required placeholder="Contoh: Libur Awal Ramadhan" 
+                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm">
+            </div>
+
+            <div>
+                <label for="isi" class="block text-sm font-semibold text-slate-700 mb-1">Isi Pengumuman</label>
+                <textarea id="isi" required rows="6" placeholder="Ketik detail pengumuman atau paste dari WhatsApp di sini..." 
+                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-none text-sm leading-relaxed"></textarea>
+            </div>
+
+            <div id="status-pesan" class="hidden text-sm text-center py-2.5 rounded-lg font-semibold transition-all"></div>
+
+            <button type="submit" id="btn-kirim" 
+                class="w-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold py-3 px-4 rounded-lg transition-all flex justify-center items-center gap-2 shadow-md">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>Kirim Pengumuman</span>
+            </button>
+        </form>
+
+    </div>
+
+    <script>
+        // PASTIKAN SCRIPT_URL INI SAMA DENGAN URL GOOGLE APPS SCRIPT MILIKMU
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxCE2mexwL_a5OZ9upm1WRSitrOI1FfmqbYGNT5Wjx3wcruDLRvtLPAB7CTfAYkvxJB/exec";
+
+        document.getElementById('form-info').addEventListener('submit', function(e) {
+            e.preventDefault(); // Mencegah halaman reload
+
+            const judul = document.getElementById('judul').value;
+            const isi = document.getElementById('isi').value;
+            const btnKirim = document.getElementById('btn-kirim');
+
+            // Ubah tampilan tombol saat proses loading
+            const teksAsli = btnKirim.innerHTML;
+            btnKirim.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span>Menyimpan ke Web...</span>';
+            btnKirim.disabled = true;
+            btnKirim.classList.add('opacity-75', 'cursor-not-allowed');
+
+            // Siapkan data untuk dikirim ke Google Apps Script
+            const formData = new FormData();
+            formData.append('action', 'inputInfoSekolah'); // Action ini yang akan dibaca oleh Code.gs nanti
+            formData.append('judul', judul);
+            formData.append('isi', isi);
+            // Tanggal bisa digenerate otomatis oleh Google Apps Script
+
+            // Proses Kirim
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.text()) // Ambil teks mentah agar kebal dari error format JSON
+            .then(text => {
+                // Kembalikan tombol seperti semula
+                btnKirim.innerHTML = teksAsli;
+                btnKirim.disabled = false;
+                btnKirim.classList.remove('opacity-75', 'cursor-not-allowed');
+
+                try {
+                    const result = JSON.parse(text);
+                    if (result.status === 'sukses') {
+                        tampilkanStatus('Berhasil! Info langsung tampil di Web.', 'sukses');
+                        document.getElementById('form-info').reset(); // Kosongkan form
+                    } else {
+                        tampilkanStatus('Gagal: ' + result.pesan, 'error');
+                    }
+                } catch(err) {
+                    // Jika Apps Script mengembalikan halaman HTML sukses bawaan Google
+                    console.warn("Respons bukan JSON:", text);
+                    tampilkanStatus('Terkirim, periksa web untuk memastikan.', 'sukses');
+                    document.getElementById('form-info').reset();
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                btnKirim.innerHTML = teksAsli;
+                btnKirim.disabled = false;
+                btnKirim.classList.remove('opacity-75', 'cursor-not-allowed');
+                tampilkanStatus('Koneksi terputus. Pastikan internet lancar.', 'error');
+            });
+        });
+
+        // Fungsi mengatur notifikasi popup di bawah form
+        function tampilkanStatus(pesan, tipe) {
+            const el = document.getElementById('status-pesan');
+            el.textContent = pesan;
+            el.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-700', 'bg-red-100', 'text-red-700');
+            
+            if (tipe === 'sukses') {
+                el.classList.add('bg-emerald-100', 'text-emerald-700');
+            } else {
+                el.classList.add('bg-red-100', 'text-red-700');
+            }
+            
+            // Sembunyikan notif setelah 4 detik
+            setTimeout(() => {
+                el.classList.add('hidden');
+            }, 4000);
+        }
+    </script>
+</body>
+</html>
